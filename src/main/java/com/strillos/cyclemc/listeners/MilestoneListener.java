@@ -1,6 +1,6 @@
-package com.strillos.seasonsmc.listeners;
+package com.strillos.cyclemc.listeners;
 
-import com.strillos.seasonsmc.SeasonsPlugin;
+import com.strillos.cyclemc.CyclePlugin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.EventHandler;
@@ -12,9 +12,9 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 
 public class MilestoneListener implements Listener {
 
-    private final SeasonsPlugin plugin;
+    private final CyclePlugin plugin;
 
-    public MilestoneListener(SeasonsPlugin plugin) {
+    public MilestoneListener(CyclePlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -23,9 +23,9 @@ public class MilestoneListener implements Listener {
         Player player = event.getPlayer();
         String env = player.getWorld().getEnvironment().name().toLowerCase();
         switch (env) {
-            case "nether" -> plugin.getSeasonManager()
+            case "nether" -> plugin.getCycleManager()
                 .recordPlayerMilestone(player.getUniqueId(), "entered-nether");
-            case "the_end" -> plugin.getSeasonManager()
+            case "the_end" -> plugin.getCycleManager()
                 .recordPlayerMilestone(player.getUniqueId(), "entered-end");
         }
     }
@@ -35,17 +35,17 @@ public class MilestoneListener implements Listener {
         if (!(event.getEntity() instanceof Wither)) return;
         Player killer = event.getEntity().getKiller();
         if (killer != null) {
-            plugin.getSeasonManager().recordPlayerMilestone(killer.getUniqueId(), "killed-wither");
+            plugin.getCycleManager().recordPlayerMilestone(killer.getUniqueId(), "killed-wither");
         }
-        plugin.getSeasonManager().recordGlobalMilestone("wither-killed");
+        plugin.getCycleManager().recordGlobalMilestone("wither-killed");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
-        int season = plugin.getSeasonManager().getCurrentSeasonNumber();
-        if (!plugin.getSeasonManager().hasPlayerMilestone(player.getUniqueId(), season, "first-death")) {
-            plugin.getSeasonManager().recordPlayerMilestone(player.getUniqueId(), "first-death");
+        int cycle = plugin.getCycleManager().getCurrentCycleNumber();
+        if (!plugin.getCycleManager().hasPlayerMilestone(player.getUniqueId(), cycle, "first-death")) {
+            plugin.getCycleManager().recordPlayerMilestone(player.getUniqueId(), "first-death");
         }
     }
 }

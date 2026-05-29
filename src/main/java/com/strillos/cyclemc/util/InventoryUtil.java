@@ -1,4 +1,4 @@
-package com.strillos.seasonsmc.util;
+package com.strillos.cyclemc.util;
 
 import org.bukkit.inventory.ItemStack;
 

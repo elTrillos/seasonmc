@@ -1,6 +1,6 @@
-package com.strillos.seasonsmc.listeners;
+package com.strillos.cyclemc.listeners;
 
-import com.strillos.seasonsmc.SeasonsPlugin;
+import com.strillos.cyclemc.CyclePlugin;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -8,19 +8,19 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 public class PlayerListener implements Listener {
 
-    private final SeasonsPlugin plugin;
+    private final CyclePlugin plugin;
 
-    public PlayerListener(SeasonsPlugin plugin) {
+    public PlayerListener(CyclePlugin plugin) {
         this.plugin = plugin;
     }
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        plugin.getSeasonManager().onPlayerJoin(event.getPlayer());
+        plugin.getCycleManager().onPlayerJoin(event.getPlayer());
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        plugin.getSeasonManager().onPlayerQuit(event.getPlayer());
+        plugin.getCycleManager().onPlayerQuit(event.getPlayer());
     }
 }

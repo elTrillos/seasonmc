@@ -5,12 +5,12 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.strillos</groupId>
-    <artifactId>seasonsmc</artifactId>
-    <version>0.2.5</version>
+    <artifactId>cyclemc</artifactId>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>SeasonsMC</name>
-    <description>PoE-style season resets for Paper servers</description>
+    <name>CycleMC</name>
+    <description>PoE-style cycle resets for Paper servers</description>
 
     <properties>
         <java.version>25</java.version>

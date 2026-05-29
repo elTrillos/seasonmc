@@ -1,8 +1,8 @@
-package com.strillos.seasonsmc;
+package com.strillos.cyclemc;
 
-import com.strillos.seasonsmc.data.PlayerSeasonData;
-import com.strillos.seasonsmc.data.SeasonData;
-import com.strillos.seasonsmc.util.InventoryUtil;
+import com.strillos.cyclemc.data.PlayerCycleData;
+import com.strillos.cyclemc.data.CycleData;
+import com.strillos.cyclemc.util.InventoryUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -25,36 +25,36 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
-public class SeasonManager {
+public class CycleManager {
 
-    private final SeasonsPlugin plugin;
-    private final Map<Integer, SeasonData> seasons = new LinkedHashMap<>();
-    private int currentSeasonNumber = 1;
+    private final CyclePlugin plugin;
+    private final Map<Integer, CycleData> cycles = new LinkedHashMap<>();
+    private int currentCycleNumber = 1;
     private BukkitTask timerTask;
 
     private boolean exclusivePeriodActive = false;
     private long exclusivePeriodStartTime = 0;
 
     // true once the auto-timer runs out; stays true until an admin confirms
-    private boolean seasonEndPending = false;
+    private boolean cycleEndPending = false;
     // true if an admin has pre-approved the natural end; fires automatically when timer hits zero
-    private boolean seasonPreConfirmed = false;
+    private boolean cyclePreConfirmed = false;
 
-    private final File seasonsFile;
-    private YamlConfiguration seasonsConfig;
+    private final File cyclesFile;
+    private YamlConfiguration cyclesConfig;
 
-    public SeasonManager(SeasonsPlugin plugin) {
+    public CycleManager(CyclePlugin plugin) {
         this.plugin = plugin;
-        this.seasonsFile = new File(plugin.getDataFolder(), "seasons.yml");
+        this.cyclesFile = new File(plugin.getDataFolder(), "cycles.yml");
         plugin.getDataFolder().mkdirs();
-        if (!seasonsFile.exists()) {
+        if (!cyclesFile.exists()) {
             try {
-                seasonsFile.createNewFile();
+                cyclesFile.createNewFile();
             } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not create seasons.yml", e);
+                plugin.getLogger().log(Level.SEVERE, "Could not create cycles.yml", e);
             }
         }
-        this.seasonsConfig = YamlConfiguration.loadConfiguration(seasonsFile);
+        this.cyclesConfig = YamlConfiguration.loadConfiguration(cyclesFile);
     }
 
     // -------------------------------------------------------------------------
@@ -62,15 +62,15 @@ public class SeasonManager {
     // -------------------------------------------------------------------------
 
     public void loadData() {
-        seasonsConfig = YamlConfiguration.loadConfiguration(seasonsFile);
-        currentSeasonNumber = seasonsConfig.getInt("current-season", 1);
-        exclusivePeriodActive    = seasonsConfig.getBoolean("exclusive-period-active", false);
-        exclusivePeriodStartTime = seasonsConfig.getLong("exclusive-period-start", 0);
-        seasonEndPending    = seasonsConfig.getBoolean("season-end-pending", false);
-        seasonPreConfirmed  = seasonsConfig.getBoolean("season-pre-confirmed", false);
-        seasons.clear();
+        cyclesConfig = YamlConfiguration.loadConfiguration(cyclesFile);
+        currentCycleNumber       = cyclesConfig.getInt("current-cycle", 1);
+        exclusivePeriodActive    = cyclesConfig.getBoolean("exclusive-period-active", false);
+        exclusivePeriodStartTime = cyclesConfig.getLong("exclusive-period-start", 0);
+        cycleEndPending          = cyclesConfig.getBoolean("cycle-end-pending", false);
+        cyclePreConfirmed        = cyclesConfig.getBoolean("cycle-pre-confirmed", false);
+        cycles.clear();
 
-        ConfigurationSection sec = seasonsConfig.getConfigurationSection("seasons");
+        ConfigurationSection sec = cyclesConfig.getConfigurationSection("cycles");
         if (sec != null) {
             for (String key : sec.getKeys(false)) {
                 try {
@@ -78,44 +78,44 @@ public class SeasonManager {
                     int sx = sec.getInt(key + ".spawn-x", 0);
                     int sz = sec.getInt(key + ".spawn-z", 0);
                     long st = sec.getLong(key + ".start-time", System.currentTimeMillis());
-                    SeasonData sd = new SeasonData(num, st, sx, sz);
-                    sd.setName(sec.getString(key + ".name"));
-                    sd.setLoginMessage(sec.getString(key + ".login-message"));
-                    seasons.put(num, sd);
+                    CycleData cd = new CycleData(num, st, sx, sz);
+                    cd.setName(sec.getString(key + ".name"));
+                    cd.setLoginMessage(sec.getString(key + ".login-message"));
+                    cycles.put(num, cd);
                 } catch (NumberFormatException ignored) {}
             }
         }
 
-        // Bootstrap season 1 if the file was empty
-        if (seasons.isEmpty()) {
+        // Bootstrap cycle 1 if the file was empty
+        if (cycles.isEmpty()) {
             World world = getConfiguredWorld();
             int ix = world != null ? (int) world.getSpawnLocation().getX() : 0;
             int iz = world != null ? (int) world.getSpawnLocation().getZ() : 0;
-            seasons.put(1, new SeasonData(1, System.currentTimeMillis(), ix, iz));
-            currentSeasonNumber = 1;
+            cycles.put(1, new CycleData(1, System.currentTimeMillis(), ix, iz));
+            currentCycleNumber = 1;
             saveData();
         }
     }
 
     public void saveData() {
-        seasonsConfig.set("current-season", currentSeasonNumber);
-        seasonsConfig.set("exclusive-period-active", exclusivePeriodActive);
-        seasonsConfig.set("exclusive-period-start", exclusivePeriodStartTime);
-        seasonsConfig.set("season-end-pending", seasonEndPending);
-        seasonsConfig.set("season-pre-confirmed", seasonPreConfirmed);
-        for (Map.Entry<Integer, SeasonData> e : seasons.entrySet()) {
-            String path = "seasons." + e.getKey();
-            SeasonData sd = e.getValue();
-            seasonsConfig.set(path + ".spawn-x", sd.getSpawnX());
-            seasonsConfig.set(path + ".spawn-z", sd.getSpawnZ());
-            seasonsConfig.set(path + ".start-time", sd.getStartTimeMillis());
-            seasonsConfig.set(path + ".name", sd.getName());
-            seasonsConfig.set(path + ".login-message", sd.getLoginMessage());
+        cyclesConfig.set("current-cycle", currentCycleNumber);
+        cyclesConfig.set("exclusive-period-active", exclusivePeriodActive);
+        cyclesConfig.set("exclusive-period-start", exclusivePeriodStartTime);
+        cyclesConfig.set("cycle-end-pending", cycleEndPending);
+        cyclesConfig.set("cycle-pre-confirmed", cyclePreConfirmed);
+        for (Map.Entry<Integer, CycleData> e : cycles.entrySet()) {
+            String path = "cycles." + e.getKey();
+            CycleData cd = e.getValue();
+            cyclesConfig.set(path + ".spawn-x", cd.getSpawnX());
+            cyclesConfig.set(path + ".spawn-z", cd.getSpawnZ());
+            cyclesConfig.set(path + ".start-time", cd.getStartTimeMillis());
+            cyclesConfig.set(path + ".name", cd.getName());
+            cyclesConfig.set(path + ".login-message", cd.getLoginMessage());
         }
         try {
-            seasonsConfig.save(seasonsFile);
+            cyclesConfig.save(cyclesFile);
         } catch (IOException e) {
-            plugin.getLogger().log(Level.SEVERE, "Could not save seasons.yml", e);
+            plugin.getLogger().log(Level.SEVERE, "Could not save cycles.yml", e);
         }
     }
 
@@ -124,10 +124,9 @@ public class SeasonManager {
     // -------------------------------------------------------------------------
 
     public void startTimerTask() {
-        // Run every 5 minutes
         timerTask = new BukkitRunnable() {
             @Override
-            public void run() { checkSeasonTimer(); }
+            public void run() { checkCycleTimer(); }
         }.runTaskTimer(plugin, 20L * 60, 20L * 60 * 5);
     }
 
@@ -138,13 +137,13 @@ public class SeasonManager {
         }
     }
 
-    private void checkSeasonTimer() {
-        SeasonData current = getCurrentSeason();
+    private void checkCycleTimer() {
+        CycleData current = getCurrentCycle();
         if (current == null) return;
 
         // --- State 1: timer elapsed, waiting for admin confirmation ---
-        if (seasonEndPending) {
-            notifyOpsSeasonPending();
+        if (cycleEndPending) {
+            notifyOpsCyclePending();
             checkExclusivePeriodTimer();
             return;
         }
@@ -156,21 +155,21 @@ public class SeasonManager {
             long threshold = (long) days * 24 * 60 * 60 * 1000L;
             if (remaining <= threshold && remaining > threshold - intervalMs) {
                 String msg = plugin.getConfig()
-                    .getString("season-warning-message", "§e§lSeason {season} ends in {days} day(s)!")
-                    .replace("{season}", String.valueOf(currentSeasonNumber))
+                    .getString("cycle-warning-message", "§e§lCycle {cycle} ends in {days} day(s)!")
+                    .replace("{cycle}", String.valueOf(currentCycleNumber))
                     .replace("{days}", String.valueOf(days));
                 broadcast(msg);
             }
         }
 
         if (remaining <= 0) {
-            if (seasonPreConfirmed) {
-                seasonPreConfirmed = false;
-                seasonEndPending = false;
+            if (cyclePreConfirmed) {
+                cyclePreConfirmed = false;
+                cycleEndPending = false;
                 saveData();
-                startNewSeason();
+                startNewCycle();
             } else {
-                markSeasonEndPending();
+                markCycleEndPending();
             }
             return;
         }
@@ -178,69 +177,63 @@ public class SeasonManager {
         checkExclusivePeriodTimer();
     }
 
-    /** Called when the auto-timer runs out — parks the season in pending state. */
-    private void markSeasonEndPending() {
-        seasonEndPending = true;
+    /** Called when the auto-timer runs out — parks the cycle in pending state. */
+    private void markCycleEndPending() {
+        cycleEndPending = true;
         saveData();
-        SeasonData _psd = getCurrentSeason();
-        String _pname = _psd != null ? _psd.getDisplayName() : "Season " + currentSeasonNumber;
-        broadcast(sep("SEASON COMPLETE", "§6"));
-        broadcast("§6  " + _pname + " §ehas ended.");
-        broadcast("§7  An admin will confirm the transition with §e/season confirm <time>§7.");
-        notifyOpsSeasonPending();
+        CycleData cd = getCurrentCycle();
+        String name = cd != null ? cd.getDisplayName() : "Cycle " + currentCycleNumber;
+        broadcast(sep("CYCLE OVER", "§6"));
+        broadcast("§6  " + name + " §eis over. §7An admin will decide when to continue with §e/cycle confirm§7.");
+        notifyOpsCyclePending();
     }
 
     /** Sends a direct reminder to all online ops (and console) that confirmation is needed. */
-    private void notifyOpsSeasonPending() {
-        Component msg = Component.text("[SeasonsMC] Season " + currentSeasonNumber +
-            " ended — use /season confirm <time> to schedule the transition.")
+    private void notifyOpsCyclePending() {
+        Component msg = Component.text("[CycleMC] Cycle " + currentCycleNumber +
+            " ended — use /cycle confirm to approve the transition.")
             .color(NamedTextColor.GOLD);
         Bukkit.getOnlinePlayers().stream()
-            .filter(p -> p.hasPermission("seasonsmc.admin"))
+            .filter(p -> p.hasPermission("cyclemc.admin"))
             .forEach(p -> p.sendMessage(msg));
         Bukkit.getConsoleSender().sendMessage(msg);
     }
 
-    /**
-     * Called by the /season confirm command.
-     * @param delayMs how long from now until the season actually flips
-     * @return false if no season end is pending
-     */
-    public void confirmSeasonEnd() {
-        SeasonData sd = getCurrentSeason();
-        String name = sd != null ? sd.getDisplayName() : "Season " + currentSeasonNumber;
-        if (seasonEndPending) {
+    public void confirmCycleEnd() {
+        CycleData cd = getCurrentCycle();
+        String name = cd != null ? cd.getDisplayName() : "Cycle " + currentCycleNumber;
+        if (cycleEndPending) {
             // Timer already expired — fire the transition now
-            seasonEndPending = false;
-            seasonPreConfirmed = false;
+            cycleEndPending = false;
+            cyclePreConfirmed = false;
             saveData();
-            broadcast(sep("SEASON TRANSITION CONFIRMED", "§c"));
-            broadcast("§c  " + name + " §7is ending — transition starting now!");
-            startNewSeason();
+            broadcast(sep("CYCLE END INCOMING", "§c"));
+            broadcast("§c  " + name + " §7is ending — a new beginning starts now.");
+            startNewCycle();
         } else {
-            // Pre-confirm: season still running, will fire when timer hits zero
-            seasonPreConfirmed = true;
+            // Pre-confirm: cycle still running, will fire when timer hits zero
+            cyclePreConfirmed = true;
             saveData();
             long remaining = getTimeRemainingMillis();
-            broadcast(sep("SEASON END PRE-CONFIRMED", "§6"));
+            broadcast(sep("END OF CYCLE APPROVED", "§6"));
             broadcast("§e  " + name + " §7will end when its timer expires in §e" + formatDuration(remaining) + "§7.");
         }
     }
 
-    public boolean cancelSeasonEnd() {
-        if (!seasonEndPending && !seasonPreConfirmed) return false;
-        seasonEndPending = false;
-        seasonPreConfirmed = false;
+    public boolean cancelCycleEnd() {
+        if (!cycleEndPending && !cyclePreConfirmed) return false;
+        cycleEndPending = false;
+        cyclePreConfirmed = false;
         saveData();
-        SeasonData sd = getCurrentSeason();
-        String name = sd != null ? sd.getDisplayName() : "Season " + currentSeasonNumber;
-        broadcast(sep("TRANSITION CANCELLED", "§a"));
-        broadcast("§a  " + name + " §7will continue running.");
+        CycleData cd = getCurrentCycle();
+        String name = cd != null ? cd.getDisplayName() : "Cycle " + currentCycleNumber;
+        broadcast(sep("CYCLE CONTINUING", "§a"));
+        broadcast("§a  The cycle " + name + " §7will go on");
         return true;
     }
 
-    public boolean isSeasonEndPending()    { return seasonEndPending; }
-    public boolean isSeasonPreConfirmed()  { return seasonPreConfirmed; }
+    public boolean isCycleEndPending()    { return cycleEndPending; }
+    public boolean isCyclePreConfirmed()  { return cyclePreConfirmed; }
 
     /** Formats a millisecond duration to a human-readable string like "2h 30m". */
     public static String formatDuration(long ms) {
@@ -257,81 +250,81 @@ public class SeasonManager {
     }
 
     // -------------------------------------------------------------------------
-    // Season Transition
+    // Cycle Transition
     // -------------------------------------------------------------------------
 
-    public void startNewSeason() {
+    public void startNewCycle() {
         stopTimerTask();
 
         World world = getConfiguredWorld();
         if (world == null) {
-            plugin.getLogger().severe("Configured world not found — cannot start new season.");
+            plugin.getLogger().severe("Configured world not found — cannot start new cycle.");
             startTimerTask();
             return;
         }
 
-        // Archive online players first, then countdown
-        int endingSeason = currentSeasonNumber;
+        int endingCycle = currentCycleNumber;
         boolean archiveInv = "archive".equals(plugin.getConfig().getString("inventory-mode", "archive"));
         boolean resetAdv = plugin.getConfig().getBoolean("reset-advancements", false);
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (archiveInv) {
-                archivePlayerInventory(p, endingSeason);
-                p.sendMessage(Component.text("Your inventory has been archived for Season " + endingSeason + ". Use /season claim " + endingSeason + " to recover it.")
+                archivePlayerInventory(p, endingCycle);
+                p.sendMessage(Component.text("Your inventory has been archived for Cycle " + endingCycle +
+                    ". Use /cycle claim " + endingCycle + " to recover it.")
                     .color(NamedTextColor.GOLD));
             }
-            archivePlayerAdvancements(p, endingSeason);
+            archivePlayerAdvancements(p, endingCycle);
             if (resetAdv) {
                 resetPlayerAdvancements(p);
-                PlayerSeasonData psd = loadPlayerSeasonData(p.getUniqueId());
-                psd.setNeedsAdvancementReset(false);
-                savePlayerSeasonData(psd);
+                PlayerCycleData pcd = loadPlayerCycleData(p.getUniqueId());
+                pcd.setNeedsAdvancementReset(false);
+                savePlayerCycleData(pcd);
             }
         }
 
-        SeasonData _esd = seasons.get(endingSeason);
-        String _ename = _esd != null ? _esd.getDisplayName() : "Season " + endingSeason;
-        broadcast(sep("SEASON ENDING", "§c"));
-        broadcast("§c  " + _ename + " §7ends in §c§l30 seconds§7!");
-        broadcast("§7  The new season zone is being prepared...");
+        CycleData endingCd = cycles.get(endingCycle);
+        String endingName = endingCd != null ? endingCd.getDisplayName() : "Cycle " + endingCycle;
+        broadcast(sep("CYCLE ENDING", "§c"));
+        broadcast("§c  " + endingName + " §7ends in §c§l30 seconds§7!");
+        broadcast("§7  The new cycle zone is being prepared...");
 
         new BukkitRunnable() {
             @Override
-            public void run() { executeSeasonTransition(world); }
+            public void run() { executeTransition(world); }
         }.runTaskLater(plugin, 20L * 30);
     }
 
-    private void executeSeasonTransition(World world) {
-        int newSeason = currentSeasonNumber + 1;
-        int[] coords  = computeSeasonSpawn(newSeason);
+    private void executeTransition(World world) {
+        int newCycle  = currentCycleNumber + 1;
+        int[] coords  = computeCycleSpawn(newCycle);
         int newSpawnX = coords[0];
         int newSpawnZ = coords[1];
 
-        String compassName = getCompassName(newSeason);
-        String ringLabel   = getRingLabel(newSeason);
-        broadcast(sep("PREPARING NEW SEASON", "§6"));
-        broadcast("§7  Pre-generating §eSeason " + newSeason + "§7 zone...");
+        String compassName = getCompassName(newCycle);
+        String ringLabel   = getRingLabel(newCycle);
+        broadcast(sep("PREPARING NEW CYCLE", "§6"));
+        broadcast("§7  Pre-generating §eCycle " + newCycle + "§7 zone...");
         broadcast("§7  Location: §f" + ringLabel + ", " + compassName + " §8(§f" + newSpawnX + ", " + newSpawnZ + "§8)");
 
         int radius = plugin.getConfig().getInt("pre-generate-radius-chunks", 16);
         preGenerateChunks(world, newSpawnX, newSpawnZ, radius,
-            () -> finalizeSeasonTransition(world, newSeason, newSpawnX, newSpawnZ));
+            () -> finalizeTransition(world, newCycle, newSpawnX, newSpawnZ));
     }
 
     /**
-     * Computes the spawn coordinates for a given season number.
+     * Computes the spawn coordinates for a given cycle number.
      *
-     * Season 1  → original world (0, 0 relative to world spawn)
-     * Seasons 2–9  → ring 4 midpoint, 8 compass directions
-     * Seasons 10–17 → ring 6 midpoint, same 8 directions
-     * Seasons 18–25 → ring 8 midpoint, same 8 directions
-     * Beyond season 25 → extrapolated rings at the same angular spacing
+     * Cycle 1  → original world (0, 0 relative to world spawn)
+     * Cycles 2–9  → ring 4 midpoint, 8 compass directions
+     * Cycles 10–17 → ring 6 midpoint, same 8 directions
+     * Cycles 18–25 → ring 8 midpoint, same 8 directions
+     * Beyond cycle 25 → extrapolated rings at the same angular spacing
      *
      * Compass order (clockwise from North): N, NE, E, SE, S, SW, W, NW
      * Minecraft axes: North = -Z, East = +X
      */
-    private int[] computeSeasonSpawn(int seasonNumber) {
-        if (seasonNumber <= 1) {
+    private int[] computeCycleSpawn(int cycleNumber) {
+        if (cycleNumber <= 1) {
             World w = getConfiguredWorld();
             return new int[]{
                 w != null ? (int) w.getSpawnLocation().getX() : 0,
@@ -344,9 +337,9 @@ public class SeasonManager {
             ringMidpoints = List.of(11264, 17408, 23552);
         }
 
-        int idx        = seasonNumber - 2; // 0-based index for season 2+
-        int ringIdx    = idx / 8;          // which ring pass
-        int compassIdx = idx % 8;          // 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
+        int idx        = cycleNumber - 2; // 0-based index for cycle 2+
+        int ringIdx    = idx / 8;         // which ring pass
+        int compassIdx = idx % 8;         // 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
 
         int radius;
         if (ringIdx < ringMidpoints.size()) {
@@ -369,19 +362,18 @@ public class SeasonManager {
     private static final String[] COMPASS_NAMES = {"North", "Northeast", "East", "Southeast",
                                                     "South", "Southwest", "West", "Northwest"};
 
-    private String getCompassName(int seasonNumber) {
-        if (seasonNumber <= 1) return "Origin";
-        int compassIdx = (seasonNumber - 2) % 8;
+    private String getCompassName(int cycleNumber) {
+        if (cycleNumber <= 1) return "Origin";
+        int compassIdx = (cycleNumber - 2) % 8;
         return COMPASS_NAMES[compassIdx];
     }
 
-    private String getRingLabel(int seasonNumber) {
-        if (seasonNumber <= 1) return "Season 1 (origin)";
+    private String getRingLabel(int cycleNumber) {
+        if (cycleNumber <= 1) return "Cycle 1 (origin)";
         List<Integer> rings = plugin.getConfig().getIntegerList("ring-midpoints");
         if (rings.isEmpty()) rings = List.of(11264, 17408, 23552);
-        int ringPass = (seasonNumber - 2) / 8;
+        int ringPass = (cycleNumber - 2) / 8;
         if (ringPass < rings.size()) {
-            // Map back to approximate Minecraft ring number: 0→4, 1→6, 2→8
             int[] mcRingNumbers = {4, 6, 8};
             int mcRing = ringPass < mcRingNumbers.length ? mcRingNumbers[ringPass] : ringPass * 2 + 4;
             return "Ring " + mcRing + " (~" + rings.get(Math.min(ringPass, rings.size() - 1)) + " blocks)";
@@ -404,18 +396,17 @@ public class SeasonManager {
             .thenRun(() -> Bukkit.getScheduler().runTask(plugin, onComplete));
     }
 
-    private void finalizeSeasonTransition(World world, int newSeason, int newSpawnX, int newSpawnZ) {
+    private void finalizeTransition(World world, int newCycle, int newSpawnX, int newSpawnZ) {
         int safeY = world.getHighestBlockYAt(newSpawnX, newSpawnZ, HeightMap.WORLD_SURFACE) + 1;
         Location newSpawnLoc = new Location(world, newSpawnX + 0.5, safeY, newSpawnZ + 0.5);
 
-        currentSeasonNumber     = newSeason;
-        seasonEndPending        = false;
-        confirmedTransitionTime = 0;
-        SeasonData newSd = new SeasonData(newSeason, System.currentTimeMillis(), newSpawnX, newSpawnZ);
-        // Pick up any name / login-message pre-set by an admin before this season started
-        newSd.setName(seasonsConfig.getString("seasons." + newSeason + ".name"));
-        newSd.setLoginMessage(seasonsConfig.getString("seasons." + newSeason + ".login-message"));
-        seasons.put(newSeason, newSd);
+        currentCycleNumber = newCycle;
+        cycleEndPending    = false;
+        CycleData newCd = new CycleData(newCycle, System.currentTimeMillis(), newSpawnX, newSpawnZ);
+        // Pick up any name / login-message pre-set by an admin before this cycle started
+        newCd.setName(cyclesConfig.getString("cycles." + newCycle + ".name"));
+        newCd.setLoginMessage(cyclesConfig.getString("cycles." + newCycle + ".login-message"));
+        cycles.put(newCycle, newCd);
         saveData();
 
         world.setSpawnLocation(newSpawnX, safeY, newSpawnZ);
@@ -436,43 +427,43 @@ public class SeasonManager {
             var result = world.locateNearestStructure(newSpawnLoc, Structure.STRONGHOLD, scanRadius / 16, false);
             if (result != null) {
                 Location sh = result.getLocation();
-                broadcast("§5  ✦ §5Stronghold located near spawn at §d" +
+                broadcast("§5  ❖ §5Stronghold located near spawn at §d" +
                     sh.getBlockX() + ", " + sh.getBlockZ() + "§5!");
             }
         } catch (Exception ignored) {}
 
-        // Broadcast season start message
+        // Broadcast cycle start message
         String startMsg = plugin.getConfig()
-            .getString("season-start-message", "§6§lSeason {season} has begun! New world at {x}, {z}!")
-            .replace("{season}", newSd.getDisplayName())
+            .getString("cycle-start-message", "§6§lCycle {cycle} has begun! New world at {x}, {z}!")
+            .replace("{cycle}", newCd.getDisplayName())
             .replace("{x}", String.valueOf(newSpawnX))
             .replace("{z}", String.valueOf(newSpawnZ));
         broadcast(startMsg);
 
-        // Notify online players and update their season data
+        // Notify online players and update their cycle data
         for (Player p : Bukkit.getOnlinePlayers()) {
-            sendNewSeasonNotification(p, newSeason, newSpawnX, newSpawnZ);
-            PlayerSeasonData psd = loadPlayerSeasonData(p.getUniqueId());
-            psd.setLastKnownSeason(newSeason);
-            psd.setNeedsTeleport(false);
-            savePlayerSeasonData(psd);
+            sendNewCycleNotification(p, newCycle, newSpawnX, newSpawnZ);
+            PlayerCycleData pcd = loadPlayerCycleData(p.getUniqueId());
+            pcd.setLastKnownCycle(newCycle);
+            pcd.setNeedsTeleport(false);
+            savePlayerCycleData(pcd);
         }
 
         // Mark offline players so they get the notification on next login
-        markOfflinePlayersForUpdate(newSeason);
+        markOfflinePlayersForUpdate(newCycle);
 
         // Start exclusive period if configured
         if (plugin.getConfig().getBoolean("exclusive-period.enabled", true)) {
             startExclusivePeriod();
         }
 
-        // Respawn the Ender Dragon for the new season
-        if (plugin.getConfig().getBoolean("reset-dragon-on-new-season", true)) {
+        // Respawn the Ender Dragon for the new cycle
+        if (plugin.getConfig().getBoolean("reset-dragon-on-new-cycle", true)) {
             resetEnderDragon();
         }
 
         startTimerTask();
-        plugin.getLogger().info("Season " + newSeason + " started at X=" + newSpawnX + " Z=" + newSpawnZ);
+        plugin.getLogger().info("Cycle " + newCycle + " started at X=" + newSpawnX + " Z=" + newSpawnZ);
     }
 
     // -------------------------------------------------------------------------
@@ -484,8 +475,8 @@ public class SeasonManager {
         exclusivePeriodStartTime = System.currentTimeMillis();
         saveData();
         broadcast(sep("EXCLUSIVE PERIOD", "§5"));
-        broadcast("§d  Access is restricted — the season is not yet fully open.");
-        broadcast("§7  Slay the §5Ender Dragon §7to unlock §eclaims §7and §epast-season travel§7.");
+        broadcast("§d  Access is restricted — the cycle is not yet fully open.");
+        broadcast("§7  Slay the §5Ender Dragon §7to unlock §eclaims §7and §epast-cycle travel§7.");
     }
 
     public void endExclusivePeriod() {
@@ -493,8 +484,8 @@ public class SeasonManager {
         exclusivePeriodActive = false;
         saveData();
         broadcast(sep("ACCESS UNLOCKED", "§a"));
-        broadcast("§a  The Ender Dragon has fallen — the season is now fully open!");
-        broadcast("§a  Use §e/season claim §ato recover your past-season inventory.");
+        broadcast("§a  The Ender Dragon has fallen — the cycle is now fully open!");
+        broadcast("§a  Use §e/cycle claim §ato recover your past-cycle inventory.");
     }
 
     public boolean isExclusivePeriodActive() {
@@ -526,7 +517,7 @@ public class SeasonManager {
             var battle = endWorld.getEnderDragonBattle();
             if (battle != null) {
                 battle.initiateRespawn();
-                plugin.getLogger().info("Ender Dragon respawn initiated for Season " + currentSeasonNumber + ".");
+                plugin.getLogger().info("Ender Dragon respawn initiated for Cycle " + currentCycleNumber + ".");
                 broadcast("§5  ◆ §5The cycle begins again, the §dEnder Dragon §5emerges once more§7...");
             }
         } catch (Exception e) {
@@ -534,19 +525,19 @@ public class SeasonManager {
         }
     }
 
-    private void sendNewSeasonNotification(Player player, int season, int spawnX, int spawnZ) {
-        SeasonData sd = seasons.get(season);
-        String displayName = sd != null ? sd.getDisplayName() : "Season " + season;
+    private void sendNewCycleNotification(Player player, int cycle, int spawnX, int spawnZ) {
+        CycleData cd = cycles.get(cycle);
+        String displayName = cd != null ? cd.getDisplayName() : "Cycle " + cycle;
         player.sendMessage(Component.text(displayName + " has started! ")
             .color(NamedTextColor.GOLD)
             .append(Component.text("[Teleport to new spawn]")
                 .color(NamedTextColor.GREEN)
-                .clickEvent(ClickEvent.runCommand("/season tp current"))
+                .clickEvent(ClickEvent.runCommand("/cycle tp current"))
                 .hoverEvent(HoverEvent.showText(
                     Component.text("Go to " + displayName + " spawn: " + spawnX + ", " + spawnZ)))));
     }
 
-    private void markOfflinePlayersForUpdate(int newSeason) {
+    private void markOfflinePlayersForUpdate(int newCycle) {
         File dir = new File(plugin.getDataFolder(), "playerdata");
         if (!dir.exists()) return;
 
@@ -559,7 +550,7 @@ public class SeasonManager {
                 UUID uuid = UUID.fromString(uuidStr);
                 if (Bukkit.getPlayer(uuid) != null) continue; // already handled online
                 YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-                if (cfg.getInt("last-known-season", 1) < newSeason) {
+                if (cfg.getInt("last-known-cycle", 1) < newCycle) {
                     cfg.set("needs-teleport", true);
                     if (plugin.getConfig().getBoolean("reset-advancements", false)) {
                         cfg.set("needs-advancement-reset", true);
@@ -574,14 +565,14 @@ public class SeasonManager {
     // Inventory Archiving
     // -------------------------------------------------------------------------
 
-    public void archivePlayerInventory(Player player, int season) {
-        File dir = new File(plugin.getDataFolder(), "inventories/season_" + season);
+    public void archivePlayerInventory(Player player, int cycle) {
+        File dir = new File(plugin.getDataFolder(), "inventories/cycle_" + cycle);
         dir.mkdirs();
         File file = new File(dir, player.getUniqueId() + ".yml");
 
         YamlConfiguration cfg = new YamlConfiguration();
         cfg.set("archived-at", System.currentTimeMillis());
-        cfg.set("season", season);
+        cfg.set("cycle", cycle);
         cfg.set("player-name", player.getName());
 
         // getStorageContents() returns only the 36 main slots (hotbar + main),
@@ -619,9 +610,9 @@ public class SeasonManager {
         }
     }
 
-    public boolean claimSeasonInventory(Player player, int season) {
+    public boolean claimCycleInventory(Player player, int cycle) {
         File file = new File(plugin.getDataFolder(),
-            "inventories/season_" + season + "/" + player.getUniqueId() + ".yml");
+            "inventories/cycle_" + cycle + "/" + player.getUniqueId() + ".yml");
         if (!file.exists()) return false;
 
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
@@ -667,7 +658,7 @@ public class SeasonManager {
         return true;
     }
 
-    public List<Integer> getClaimableSeasons(UUID playerUuid) {
+    public List<Integer> getClaimableCycles(UUID playerUuid) {
         List<Integer> result = new ArrayList<>();
         File invDir = new File(plugin.getDataFolder(), "inventories");
         if (!invDir.exists()) return result;
@@ -676,10 +667,10 @@ public class SeasonManager {
         if (dirs == null) return result;
 
         for (File dir : dirs) {
-            if (!dir.getName().startsWith("season_")) continue;
+            if (!dir.getName().startsWith("cycle_")) continue;
             if (!new File(dir, playerUuid + ".yml").exists()) continue;
             try {
-                result.add(Integer.parseInt(dir.getName().substring(7)));
+                result.add(Integer.parseInt(dir.getName().substring(6)));
             } catch (NumberFormatException ignored) {}
         }
         Collections.sort(result);
@@ -697,26 +688,26 @@ public class SeasonManager {
     // Player Data
     // -------------------------------------------------------------------------
 
-    public PlayerSeasonData loadPlayerSeasonData(UUID uuid) {
+    public PlayerCycleData loadPlayerCycleData(UUID uuid) {
         File dir = new File(plugin.getDataFolder(), "playerdata");
         dir.mkdirs();
         File file = new File(dir, uuid + ".yml");
-        if (!file.exists()) return new PlayerSeasonData(uuid, currentSeasonNumber, false, false);
+        if (!file.exists()) return new PlayerCycleData(uuid, currentCycleNumber, false, false);
 
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-        return new PlayerSeasonData(uuid,
-            cfg.getInt("last-known-season", currentSeasonNumber),
+        return new PlayerCycleData(uuid,
+            cfg.getInt("last-known-cycle", currentCycleNumber),
             cfg.getBoolean("needs-teleport", false),
             cfg.getBoolean("needs-advancement-reset", false));
     }
 
-    public void savePlayerSeasonData(PlayerSeasonData data) {
+    public void savePlayerCycleData(PlayerCycleData data) {
         File dir = new File(plugin.getDataFolder(), "playerdata");
         dir.mkdirs();
         File file = new File(dir, data.getPlayerUuid() + ".yml");
 
         YamlConfiguration cfg = loadOrCreatePlayerConfig(file);
-        cfg.set("last-known-season", data.getLastKnownSeason());
+        cfg.set("last-known-cycle", data.getLastKnownCycle());
         cfg.set("needs-teleport", data.isNeedsTeleport());
         cfg.set("needs-advancement-reset", data.isNeedsAdvancementReset());
         try {
@@ -731,45 +722,45 @@ public class SeasonManager {
     // -------------------------------------------------------------------------
 
     public void onPlayerJoin(Player player) {
-        PlayerSeasonData psd = loadPlayerSeasonData(player.getUniqueId());
-        boolean missedSeason = psd.isNeedsTeleport() || psd.getLastKnownSeason() < currentSeasonNumber;
-        SeasonData sd = getCurrentSeason();
+        PlayerCycleData pcd = loadPlayerCycleData(player.getUniqueId());
+        boolean missedCycle = pcd.isNeedsTeleport() || pcd.getLastKnownCycle() < currentCycleNumber;
+        CycleData cd = getCurrentCycle();
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
 
-            if (sd != null && missedSeason || psd.isNeedsAdvancementReset()) {
-                if (psd.isNeedsAdvancementReset()) {
-                    archivePlayerAdvancements(player, psd.getLastKnownSeason());
+            if ((cd != null && missedCycle) || pcd.isNeedsAdvancementReset()) {
+                if (pcd.isNeedsAdvancementReset()) {
+                    archivePlayerAdvancements(player, pcd.getLastKnownCycle());
                     resetPlayerAdvancements(player);
-                    psd.setNeedsAdvancementReset(false);
+                    pcd.setNeedsAdvancementReset(false);
                 }
-                if (missedSeason && sd != null) {
-                    String displayName = sd.getDisplayName();
+                if (missedCycle && cd != null) {
+                    String displayName = cd.getDisplayName();
                     player.sendMessage(Component.text(displayName + " started while you were away! ")
                         .color(NamedTextColor.GOLD)
                         .append(Component.text("[Teleport to spawn]")
                             .color(NamedTextColor.GREEN)
-                            .clickEvent(ClickEvent.runCommand("/season tp current"))
+                            .clickEvent(ClickEvent.runCommand("/cycle tp current"))
                             .hoverEvent(HoverEvent.showText(
-                                Component.text(displayName + " spawn: " + sd.getSpawnX() + ", " + sd.getSpawnZ())))));
+                                Component.text(displayName + " spawn: " + cd.getSpawnX() + ", " + cd.getSpawnZ())))));
                 }
-                psd.setNeedsTeleport(false);
-                psd.setLastKnownSeason(currentSeasonNumber);
-                savePlayerSeasonData(psd);
+                pcd.setNeedsTeleport(false);
+                pcd.setLastKnownCycle(currentCycleNumber);
+                savePlayerCycleData(pcd);
             }
 
-            // Show the current season's login message on every join
-            if (sd != null && sd.getLoginMessage() != null) {
-                player.sendMessage(LegacyComponentSerializer.legacySection().deserialize(sd.getLoginMessage()));
+            // Show the current cycle's login message on every join
+            if (cd != null && cd.getLoginMessage() != null) {
+                player.sendMessage(LegacyComponentSerializer.legacySection().deserialize(cd.getLoginMessage()));
             }
         }, 20L);
     }
 
     public void onPlayerQuit(Player player) {
-        PlayerSeasonData psd = loadPlayerSeasonData(player.getUniqueId());
-        psd.setLastKnownSeason(currentSeasonNumber);
-        savePlayerSeasonData(psd);
+        PlayerCycleData pcd = loadPlayerCycleData(player.getUniqueId());
+        pcd.setLastKnownCycle(currentCycleNumber);
+        savePlayerCycleData(pcd);
     }
 
     // -------------------------------------------------------------------------
@@ -779,7 +770,7 @@ public class SeasonManager {
     public void recordPlayerMilestone(UUID uuid, String milestone) {
         File file = playerDataFile(uuid);
         YamlConfiguration cfg = loadOrCreatePlayerConfig(file);
-        String path = "milestones." + currentSeasonNumber + "." + milestone;
+        String path = "milestones." + currentCycleNumber + "." + milestone;
         if (!cfg.contains(path)) {
             cfg.set(path, System.currentTimeMillis());
             try { cfg.save(file); } catch (IOException e) {
@@ -788,17 +779,17 @@ public class SeasonManager {
         }
     }
 
-    public boolean hasPlayerMilestone(UUID uuid, int season, String milestone) {
+    public boolean hasPlayerMilestone(UUID uuid, int cycle, String milestone) {
         File file = playerDataFile(uuid);
         if (!file.exists()) return false;
-        return YamlConfiguration.loadConfiguration(file).contains("milestones." + season + "." + milestone);
+        return YamlConfiguration.loadConfiguration(file).contains("milestones." + cycle + "." + milestone);
     }
 
-    public Map<String, Long> getPlayerMilestones(UUID uuid, int season) {
+    public Map<String, Long> getPlayerMilestones(UUID uuid, int cycle) {
         File file = playerDataFile(uuid);
         if (!file.exists()) return Map.of();
         ConfigurationSection sec = YamlConfiguration.loadConfiguration(file)
-            .getConfigurationSection("milestones." + season);
+            .getConfigurationSection("milestones." + cycle);
         if (sec == null) return Map.of();
         Map<String, Long> result = new LinkedHashMap<>();
         for (String key : sec.getKeys(false)) {
@@ -808,9 +799,9 @@ public class SeasonManager {
     }
 
     public void recordGlobalMilestone(String milestone) {
-        File file = new File(plugin.getDataFolder(), "seasons.yml");
+        File file = cyclesFile;
         YamlConfiguration cfg = file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
-        String path = "seasons." + currentSeasonNumber + ".milestones." + milestone;
+        String path = "cycles." + currentCycleNumber + ".milestones." + milestone;
         if (!cfg.contains(path)) {
             cfg.set(path, System.currentTimeMillis());
             try { cfg.save(file); } catch (IOException e) {
@@ -819,11 +810,10 @@ public class SeasonManager {
         }
     }
 
-    public Map<String, Long> getGlobalMilestones(int season) {
-        File file = new File(plugin.getDataFolder(), "seasons.yml");
-        if (!file.exists()) return Map.of();
-        ConfigurationSection sec = YamlConfiguration.loadConfiguration(file)
-            .getConfigurationSection("seasons." + season + ".milestones");
+    public Map<String, Long> getGlobalMilestones(int cycle) {
+        if (!cyclesFile.exists()) return Map.of();
+        ConfigurationSection sec = YamlConfiguration.loadConfiguration(cyclesFile)
+            .getConfigurationSection("cycles." + cycle + ".milestones");
         if (sec == null) return Map.of();
         Map<String, Long> result = new LinkedHashMap<>();
         for (String key : sec.getKeys(false)) {
@@ -836,7 +826,7 @@ public class SeasonManager {
     // Advancements
     // -------------------------------------------------------------------------
 
-    public void archivePlayerAdvancements(Player player, int season) {
+    public void archivePlayerAdvancements(Player player, int cycle) {
         File file = playerDataFile(player.getUniqueId());
         YamlConfiguration cfg = loadOrCreatePlayerConfig(file);
         List<String> earned = new ArrayList<>();
@@ -849,7 +839,7 @@ public class SeasonManager {
                 earned.add(adv.getKey().toString());
             }
         }
-        cfg.set("advancements." + season, earned);
+        cfg.set("advancements." + cycle, earned);
         try { cfg.save(file); } catch (IOException e) {
             plugin.getLogger().log(Level.WARNING, "Failed to archive advancements for " + player.getUniqueId(), e);
         }
@@ -868,10 +858,10 @@ public class SeasonManager {
     }
 
     @SuppressWarnings("unchecked")
-    public List<String> getArchivedAdvancements(UUID uuid, int season) {
+    public List<String> getArchivedAdvancements(UUID uuid, int cycle) {
         File file = playerDataFile(uuid);
         if (!file.exists()) return List.of();
-        Object raw = YamlConfiguration.loadConfiguration(file).get("advancements." + season);
+        Object raw = YamlConfiguration.loadConfiguration(file).get("advancements." + cycle);
         if (raw instanceof List<?> list) {
             return (List<String>) list;
         }
@@ -879,25 +869,25 @@ public class SeasonManager {
     }
 
     // -------------------------------------------------------------------------
-    // Season Metadata (name / login message)
+    // Cycle Metadata (name / login message)
     // -------------------------------------------------------------------------
 
-    public void setSeasonName(int season, String name) {
-        SeasonData sd = seasons.get(season);
-        if (sd != null) sd.setName(name);
-        // Always persist so pre-set names survive before the season starts
-        seasonsConfig.set("seasons." + season + ".name", (name != null && !name.isBlank()) ? name : null);
-        try { seasonsConfig.save(seasonsFile); } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "Failed to save season name", e);
+    public void setCycleName(int cycle, String name) {
+        CycleData cd = cycles.get(cycle);
+        if (cd != null) cd.setName(name);
+        // Always persist so pre-set names survive before the cycle starts
+        cyclesConfig.set("cycles." + cycle + ".name", (name != null && !name.isBlank()) ? name : null);
+        try { cyclesConfig.save(cyclesFile); } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING, "Failed to save cycle name", e);
         }
     }
 
-    public void setSeasonLoginMessage(int season, String msg) {
-        SeasonData sd = seasons.get(season);
-        if (sd != null) sd.setLoginMessage(msg);
-        seasonsConfig.set("seasons." + season + ".login-message", (msg != null && !msg.isBlank()) ? msg : null);
-        try { seasonsConfig.save(seasonsFile); } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "Failed to save season login message", e);
+    public void setCycleLoginMessage(int cycle, String msg) {
+        CycleData cd = cycles.get(cycle);
+        if (cd != null) cd.setLoginMessage(msg);
+        cyclesConfig.set("cycles." + cycle + ".login-message", (msg != null && !msg.isBlank()) ? msg : null);
+        try { cyclesConfig.save(cyclesFile); } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING, "Failed to save cycle login message", e);
         }
     }
 
@@ -909,22 +899,22 @@ public class SeasonManager {
         return Bukkit.getWorld(plugin.getConfig().getString("world-name", "world"));
     }
 
-    public SeasonData getCurrentSeason() { return seasons.get(currentSeasonNumber); }
+    public CycleData getCurrentCycle()    { return cycles.get(currentCycleNumber); }
 
-    public int getCurrentSeasonNumber() { return currentSeasonNumber; }
+    public int getCurrentCycleNumber()    { return currentCycleNumber; }
 
-    public SeasonData getSeasonData(int season) { return seasons.get(season); }
+    public CycleData getCycleData(int cycle) { return cycles.get(cycle); }
 
-    public Map<Integer, SeasonData> getAllSeasons() { return Collections.unmodifiableMap(seasons); }
+    public Map<Integer, CycleData> getAllCycles() { return Collections.unmodifiableMap(cycles); }
 
-    public long getSeasonDurationMillis() {
-        return (long) plugin.getConfig().getInt("season-duration-days", 60) * 24 * 60 * 60 * 1000L;
+    public long getCycleDurationMillis() {
+        return (long) plugin.getConfig().getInt("cycle-duration-days", 60) * 24 * 60 * 60 * 1000L;
     }
 
     public long getTimeRemainingMillis() {
-        SeasonData sd = getCurrentSeason();
-        if (sd == null) return 0;
-        return Math.max(0, sd.getStartTimeMillis() + getSeasonDurationMillis() - System.currentTimeMillis());
+        CycleData cd = getCurrentCycle();
+        if (cd == null) return 0;
+        return Math.max(0, cd.getStartTimeMillis() + getCycleDurationMillis() - System.currentTimeMillis());
     }
 
     private YamlConfiguration loadOrCreatePlayerConfig(File file) {
@@ -946,12 +936,12 @@ public class SeasonManager {
         return "§8§m            §r " + colorCode + "§l " + title + " §r§8§m            §r";
     }
 
-    public Location getSeasonSpawnLocation(int seasonNumber) {
-        SeasonData sd = seasons.get(seasonNumber);
-        if (sd == null) return null;
+    public Location getCycleSpawnLocation(int cycleNumber) {
+        CycleData cd = cycles.get(cycleNumber);
+        if (cd == null) return null;
         World world = getConfiguredWorld();
         if (world == null) return null;
-        int y = world.getHighestBlockYAt(sd.getSpawnX(), sd.getSpawnZ(), HeightMap.WORLD_SURFACE) + 1;
-        return new Location(world, sd.getSpawnX() + 0.5, y, sd.getSpawnZ() + 0.5);
+        int y = world.getHighestBlockYAt(cd.getSpawnX(), cd.getSpawnZ(), HeightMap.WORLD_SURFACE) + 1;
+        return new Location(world, cd.getSpawnX() + 0.5, y, cd.getSpawnZ() + 0.5);
     }
 }
