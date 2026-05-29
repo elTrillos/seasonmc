@@ -1,0 +1,20 @@
+name: SeasonsMC
+version: '${project.version}'
+main: com.strillos.seasonsmc.SeasonsPlugin
+api-version: '26.1'
+description: PoE-style season resets for Paper servers
+authors: [strillos]
+
+commands:
+  season:
+    description: Season management commands
+    usage: /season <info|list|claim|tp|next|reload>
+    permission: seasonsmc.use
+
+permissions:
+  seasonsmc.use:
+    description: Basic season commands (info, list, claim, tp)
+    default: true
+  seasonsmc.admin:
+    description: Admin commands (next, reload)
+    default: op

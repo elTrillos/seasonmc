@@ -1,0 +1,76 @@
+# How long each season lasts (in days)
+season-duration-days: 60
+
+# Spawn positions cycle through 8 compass directions (N, NE, E, SE, S, SW, W, NW)
+# on each ring in order. Season 1 = original world origin.
+#
+# Ring layout (matches actual Minecraft stronghold ring distances):
+#   Seasons  2–9  → ring-midpoints[0]  (Ring 4, ~10,496–12,032 blocks from origin)
+#   Seasons 10–17 → ring-midpoints[1]  (Ring 6, ~16,640–18,176 blocks from origin)
+#   Seasons 18–25 → ring-midpoints[2]  (Ring 8, ~22,784–24,320 blocks from origin)
+#   Beyond season 25 → extrapolated outward at the same spacing
+ring-midpoints:
+  - 11264   # midpoint of Ring 4
+  - 17408   # midpoint of Ring 6
+  - 23552   # midpoint of Ring 8
+
+# World border radius centered on the new season spawn.
+# Set to -1 to disable. If enabled, the border is soft (warning only, no damage).
+border-radius: -1
+
+# What happens to player inventories at season end:
+#   archive   - items saved to file; reclaim later with /season claim <N>
+#   keep      - players keep all items (no archiving)
+#   drop-chest - items dropped at player's feet as loose items
+inventory-mode: archive
+
+# Radius (in chunks) to pre-generate around the new spawn before the season starts.
+# Larger = smoother experience but longer wait. 16 covers 256 blocks in each direction.
+pre-generate-radius-chunks: 16
+
+# Radius (in blocks) to scan for a nearby stronghold once the new spawn is set.
+# Ring 4 width is ~1536 blocks, so 2000 is enough to catch the nearest one.
+stronghold-scan-radius: 2000
+
+# Name of the overworld to manage seasons in
+world-name: world
+
+# Name of the End dimension (used for dragon reset and dragon-kill detection)
+end-world-name: world_the_end
+
+# Reset the Ender Dragon at the start of each new season so every season has a fresh dragon fight
+reset-dragon-on-new-season: true
+
+# Exclusive period: the window right after a season flip where /season claim and
+# past-season /season tp are locked. Players must earn access by killing the dragon
+# (or waiting for the timer).
+exclusive-period:
+  enabled: true
+  # How many days the exclusive period lasts regardless of dragon status.
+  # Set to -1 to make it last until the dragon is killed (no timer fallback).
+  duration-days: 7
+  # If true, killing the Ender Dragon immediately ends the exclusive period.
+  end-on-dragon-kill: true
+
+# Cooldown in seconds between /season tp uses per player. Set to 0 to disable.
+# Admins (seasonsmc.admin) always bypass this.
+tp-cooldown-seconds: 300
+
+# Days before season end to broadcast a warning message
+# Whether to reset all advancements (not recipes) when a new season starts.
+# Archived advancement lists are always saved regardless of this setting.
+# WARNING: this is permanent — resetting is irreversible for offline players too.
+reset-advancements: false
+
+announce-days-before:
+  - 7
+  - 3
+  - 1
+
+# Broadcast message when a new season starts
+# Placeholders: {season}, {x}, {z}
+season-start-message: "§6§l== Season {season} has begun! New world at {x}, {z} =="
+
+# Broadcast message for end-of-season countdown warnings
+# Placeholders: {season}, {days}
+season-warning-message: "§e§lSeason {season} ends in {days} day(s)! Prepare your gear!"

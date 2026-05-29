@@ -1,0 +1,17 @@
+# Maven
+target/
+
+# Test server
+TestServer/
+
+# Local build script
+build.ps1
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
