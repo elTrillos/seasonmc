@@ -511,6 +511,9 @@ public class CycleCommandExecutor implements CommandExecutor, TabCompleter {
             return true;
         }
         plugin.reloadConfig();
+        // The HTTP endpoint caches port, bind and token from the old config,
+        // so it has to be cycled for the reload to mean anything to it.
+        plugin.restartApiServer();
         sender.sendMessage(Component.text("config.yml reloaded.").color(NamedTextColor.GREEN));
         return true;
     }

@@ -1,7 +1,7 @@
 name: CycleMC
 version: '${project.version}'
 main: com.strillos.cyclemc.CyclePlugin
-api-version: '26.1'
+api-version: '26.2'
 description: PoE-style cycle resets for Paper servers
 authors: [strillos]
 

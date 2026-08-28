@@ -74,3 +74,31 @@ cycle-start-message: "§6§l== Cycle {cycle} has begun! New world at {x}, {z} ==
 # Broadcast message for end-of-cycle countdown warnings
 # Placeholders: {cycle}, {days}
 cycle-warning-message: "§e§lCycle {cycle} ends in {days} day(s)! Prepare your gear!"
+
+# ── Read-only HTTP JSON API ───────────────────────────────────────────────────
+# Serves live server stats to an external dashboard. Read-only by design —
+# commands go over RCON, not this.
+#
+# Endpoints:  /health (no auth)  /stats  /players  /cycle
+# Auth:       Authorization: Bearer <token>
+api:
+  enabled: false
+
+  # Shared secret. The endpoint REFUSES TO START while this is empty, even
+  # with enabled: true — an open port serving player names and coordinates is
+  # not something to leave one typo away.
+  # Generate one with:  openssl rand -hex 32
+  token: ""
+
+  # 0.0.0.0 is safe here only because this port is never published to the host
+  # in docker-compose.yml — it is reachable solely from the shared Docker
+  # network. If you ever do publish it, bind 127.0.0.1 instead.
+  bind: "0.0.0.0"
+  port: 8123
+
+  # How often the main thread re-renders the JSON snapshots, in ticks (20 = 1s).
+  # HTTP requests only ever read the last snapshot, so this — not the request
+  # rate — is the entire cost of the API to the server. Raise it if you have
+  # many worlds or heavy entity counts; per-world entity totals are the priciest
+  # part of a refresh.
+  refresh-ticks: 20
